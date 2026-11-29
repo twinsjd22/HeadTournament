@@ -42,6 +42,12 @@ DANGER_DISTANCE = 480
 # 지킬 때는 공보다 이만큼 골대 쪽에 서되, 이 x보다 골대 안쪽으로는 들어가지 않음
 DEFEND_GAP = 70
 DEFEND_MAX_X = 1170
+# 골대 지키며 기다리기: 플레이어가 AI보다 이만큼 더 공에 가깝고, 공이 AI에게서 이보다 멀면 쫓지 않음
+HOLD_CLOSER_MARGIN = 80
+HOLD_ENGAGE_DISTANCE = 220
+# 기다릴 때는 공에서 자기 골라인(x 1205)까지 거리의 이 비율만큼 골대 쪽에 섬 (공이 멀면 앞쪽, 가까우면 골대 앞)
+HOLD_RATE = 0.6
+GOAL_LINE_X = 1280 - 75
 # 필살 슛 (파워형, 감아차기형, 무회전형): AI가 이 가로 위치 사이에서 공이 발 앞에 있을 때만 준비함
 # (플레이어 골대가 왼쪽 끝이라 x가 곧 골대까지의 거리, 테스트에서 각 슛이 잘 들어간 범위)
 SHOT_SKILL_RANGES = {'power': (0, 900), 'curve': (580, 1030), 'knuckle': (300, 1050)}
@@ -232,6 +238,41 @@ class SetDefendLocation(py_trees.behaviour.Behaviour):
     def update(self):
         ball = self.blackboard.ball
         self.blackboard.target = min(ball.x + DEFEND_GAP, DEFEND_MAX_X)
+        return py_trees.common.Status.SUCCESS
+
+
+class IsPlayerCloserToBall(py_trees.behaviour.Behaviour):
+    # Condition "Is Player Closer To Ball": 플레이어가 확실히 먼저 공에 닿을 만큼 가깝고, 공이 AI에게서 먼가?
+    # (이때 공을 쫓아가면 플레이어가 먼저 잡고 비어 있는 골대로 차 넣으므로, 쫓지 않고 골대를 지킴)
+
+    def __init__(self, name, ai):
+        super().__init__(name)
+        self.ai = ai
+        self.blackboard = self.attach_blackboard_client(name=name)
+        self.blackboard.register_key(key='ball', access=py_trees.common.Access.READ)
+
+    def update(self):
+        ball = self.blackboard.ball
+        ai_distance = abs(ball.x - self.ai.character.x)
+        player_distance = abs(ball.x - common.player.x)
+        if ai_distance > HOLD_ENGAGE_DISTANCE and player_distance + HOLD_CLOSER_MARGIN < ai_distance:
+            return py_trees.common.Status.SUCCESS
+        return py_trees.common.Status.FAILURE
+
+
+class SetHoldLocation(py_trees.behaviour.Behaviour):
+    # Action "Set Hold Location": 공과 자기 골대 사이, 골대 쪽으로 물러선 자리를 블랙보드 target 에 기록
+
+    def __init__(self, name, ai):
+        super().__init__(name)
+        self.ai = ai
+        self.blackboard = self.attach_blackboard_client(name=name)
+        self.blackboard.register_key(key='ball', access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key='target', access=py_trees.common.Access.WRITE)
+
+    def update(self):
+        ball = self.blackboard.ball
+        self.blackboard.target = min(ball.x + (GOAL_LINE_X - ball.x) * HOLD_RATE, DEFEND_MAX_X)
         return py_trees.common.Status.SUCCESS
 
 
