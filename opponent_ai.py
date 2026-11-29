@@ -587,13 +587,19 @@ class OpponentAI:
             SetDefendLocation('Set Defend Location', self),
             MoveTo('Move To Defend', self),
         ])
+        # 골대 지키며 기다리기: 플레이어가 먼저 공을 잡을 상황이면 쫓지 않고 공과 골대 사이에 섬 (공을 쫓는 위치 잡기보다 먼저)
+        hold = py_trees.composites.Sequence('Hold Goal', memory=False, children=[
+            IsPlayerCloserToBall('Is Player Closer To Ball', self),
+            SetHoldLocation('Set Hold Location', self),
+            MoveTo('Move To Hold', self),
+        ])
         position = py_trees.composites.Sequence('Position', memory=False, children=[
             SetTargetLocation('Set Target Location', self),
             MoveTo('Move To', self),
         ])
         # 킥과 헤딩은 공을 걷어 내는 수비도 되므로 가장 먼저, 넘어가기는 골대 쪽으로 달려갈 때 필요해서 수비보다 먼저
         think_and_act = py_trees.composites.Selector('Think and Act', memory=False,
-                                                     children=branches + [kick, block, header, jump_over, defend, position])
+                                                     children=branches + [kick, block, header, jump_over, defend, hold, position])
         root = py_trees.composites.Sequence('Opponent AI', memory=False, children=[
             SenseBall('Sense Ball', self),
             think_and_act,
@@ -627,7 +633,7 @@ class OpponentAI:
             if self.character.dir != 0:
                 self.move(0)
             return
-        # 행동 트리를 한 번 실행 (감지 → 필살기, 킥, 슛 막기, 헤딩, 넘어가기, 수비, 위치 잡기 중 하나)
+        # 행동 트리를 한 번 실행 (감지 → 필살기, 킥, 슛 막기, 헤딩, 넘어가기, 수비, 골대 지키기, 위치 잡기 중 하나)
         self.bt.tick()
         # 확인용: F1 표시를 켰을 때만 트리 상태가 바뀌면 콘솔에 출력 (✓ SUCCESS, ✕ FAILURE, * RUNNING)
         if debug_view.show_bounding:
