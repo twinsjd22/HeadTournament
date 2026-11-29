@@ -17,10 +17,6 @@ FOLLOW_START_DISTANCE = 30
 # 공과 가로 거리가 이보다 가까우면 멈춤 (시작 거리보다 짧게 두어 멈췄다 움직였다 떨리지 않게 함)
 FOLLOW_STOP_DISTANCE = 10
 
-# 헤딩 점프: 공이 가로로 이만큼 가깝고, 머리 위 이 높이 사이에서 내려오고 있으면 점프
-JUMP_DISTANCE = 60
-JUMP_MIN_HEIGHT = 230
-JUMP_MAX_HEIGHT = 400
 # 점프 헤딩 미리 계산: 이 시간 간격으로 점프 궤적을 따라가며 머리와 공이 닿는지 봄,
 # 닿을 때 공이 머리 중심보다 이만큼 뒤쪽(자기 골대 쪽)까지는 앞으로 튕긴다고 봄, 공 반지름
 HEADER_STEP_TIME = 0.02
@@ -451,24 +447,6 @@ class UseSkill(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.SUCCESS
 
 
-class IsBallFallingToHead(py_trees.behaviour.Behaviour):
-    # Condition "Is Ball Falling To Head": 공이 머리 높이로 가까이 내려오는가? (점프 헤딩할 때)
-    # (공이 머리 오른쪽에 있으면 자기 골대 쪽으로 튕기므로 왼쪽 앞에 있을 때만)
-
-    def __init__(self, name, ai):
-        super().__init__(name)
-        self.ai = ai
-        self.blackboard = self.attach_blackboard_client(name=name)
-        self.blackboard.register_key(key='ball', access=py_trees.common.Access.READ)
-
-    def update(self):
-        ball = self.blackboard.ball
-        dx = ball.x - self.ai.character.x
-        if -JUMP_DISTANCE < dx <= 0 and JUMP_MIN_HEIGHT < ball.y < JUMP_MAX_HEIGHT and ball.vy < 0:
-            return py_trees.common.Status.SUCCESS
-        return py_trees.common.Status.FAILURE
-
-
 class IsHeaderReachable(py_trees.behaviour.Behaviour):
     # Condition "Is Header Reachable": 지금 뛰면 점프하는 동안 머리가 공에 닿는 순간이 있는가?
     # 점프하는 머리 자리와 날아가는 공 자리를 짧은 간격으로 미리 계산해서, 공이 올라가는 중이든 내려오는 중이든
@@ -619,7 +597,7 @@ class OpponentAI:
             Jump('Jump To Block', self),
         ])
         header = py_trees.composites.Sequence('Header', memory=False, children=[
-            IsBallFallingToHead('Is Ball Falling To Head', self),
+            IsHeaderReachable('Is Header Reachable', self),
             Jump('Jump To Head', self),
         ])
         jump_over = py_trees.composites.Sequence('Jump Over', memory=False, children=[
