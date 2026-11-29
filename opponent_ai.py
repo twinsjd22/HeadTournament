@@ -567,6 +567,12 @@ class OpponentAI:
             self.character.move_start()
 
     def update(self):
+        # GOAL! 표시 중에는 공과 선수가 부딪히지 않으므로, 생각하지 않고 멈춰 섬
+        # (골망에서 튕겨 나온 공을 보고 필살기를 쓰면 공이 그냥 통과해 게이지만 버림)
+        if common.goal_effect.is_playing():
+            if self.character.dir != 0:
+                self.move(0)
+            return
         # 행동 트리를 한 번 실행 (감지 → 필살기, 킥, 슛 막기, 헤딩, 넘어가기, 수비, 위치 잡기 중 하나)
         self.bt.tick()
         # 확인용: F1 표시를 켰을 때만 트리 상태가 바뀌면 콘솔에 출력 (✓ SUCCESS, ✕ FAILURE, * RUNNING)
