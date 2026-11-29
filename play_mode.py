@@ -206,6 +206,8 @@ def init():
     # 골 표시 (골이 들어가면 시작)
     goal_effect = GoalEffect()
     game_world.add_object(goal_effect, 2)
+    # 상대 AI가 골 표시 중인지 볼 수 있게 공유
+    common.goal_effect = goal_effect
 
     # 필살기 컷인 (UI와 다른 연출보다 앞에 보이게 마지막에 넣음)
     cut_in = CutIn()

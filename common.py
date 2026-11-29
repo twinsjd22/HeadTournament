@@ -5,3 +5,5 @@
 player = None
 opponent = None
 ball = None
+# GOAL! 표시 (상대 AI가 골 표시 중인지 보고 그동안은 움직이지 않음)
+goal_effect = None
