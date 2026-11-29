@@ -21,6 +21,13 @@ FOLLOW_STOP_DISTANCE = 10
 JUMP_DISTANCE = 60
 JUMP_MIN_HEIGHT = 230
 JUMP_MAX_HEIGHT = 400
+# 점프 헤딩 미리 계산: 이 시간 간격으로 점프 궤적을 따라가며 머리와 공이 닿는지 봄,
+# 닿을 때 공이 머리 중심보다 이만큼 뒤쪽(자기 골대 쪽)까지는 앞으로 튕긴다고 봄, 공 반지름
+HEADER_STEP_TIME = 0.02
+HEADER_BACK_MARGIN = 10
+BALL_RADIUS = 32
+# 바닥에 닿은 공의 높이 (바닥 윗면 80 + 공 반지름 32, 그보다 낮아지면 공이 먼저 바닥에 떨어진 것)
+ROLL_Y = 80 + 32
 
 # 킥: 공이 바라보는 쪽 발 앞 이 거리 사이에 있고 (발이 닿는 거리), 이 높이보다 낮으면 킥
 KICK_MIN_DISTANCE = 30
@@ -459,6 +466,44 @@ class IsBallFallingToHead(py_trees.behaviour.Behaviour):
         dx = ball.x - self.ai.character.x
         if -JUMP_DISTANCE < dx <= 0 and JUMP_MIN_HEIGHT < ball.y < JUMP_MAX_HEIGHT and ball.vy < 0:
             return py_trees.common.Status.SUCCESS
+        return py_trees.common.Status.FAILURE
+
+
+class IsHeaderReachable(py_trees.behaviour.Behaviour):
+    # Condition "Is Header Reachable": 지금 뛰면 점프하는 동안 머리가 공에 닿는 순간이 있는가?
+    # 점프하는 머리 자리와 날아가는 공 자리를 짧은 간격으로 미리 계산해서, 공이 올라가는 중이든 내려오는 중이든
+    # 닿을 수 있으면 바로 뜀 (공이 내려오기를 기다리다 플레이어에게 먼저 뺏기지 않게)
+    # 닿는 순간 공이 머리 앞쪽(플레이어 쪽)에 있을 때만 (머리 뒤쪽에 맞으면 자기 골대 쪽으로 튕김)
+
+    def __init__(self, name, ai):
+        super().__init__(name)
+        self.ai = ai
+        self.blackboard = self.attach_blackboard_client(name=name)
+        self.blackboard.register_key(key='ball', access=py_trees.common.Access.READ)
+
+    def update(self):
+        ball = self.blackboard.ball
+        character = self.ai.character
+        if character.state not in ('IDLE', 'RUN'):
+            return py_trees.common.Status.FAILURE
+        head_x, head_y, head_r = character.get_head()
+        hit_distance = head_r + BALL_RADIUS
+        run_vx = character.dir * character.run_speed_pps
+        air_time = 2 * JUMP_SPEED_PPS / CHARACTER_GRAVITY_PPS2
+        t = HEADER_STEP_TIME
+        while t < air_time:
+            jump_head_x = head_x + run_vx * t
+            jump_head_y = head_y + JUMP_SPEED_PPS * t - 0.5 * CHARACTER_GRAVITY_PPS2 * t * t
+            ball_x = ball.x + ball.vx * t
+            ball_y = ball.y + ball.vy * t - 0.5 * GRAVITY_PPS2 * t * t
+            if ball_y < ROLL_Y:
+                # 공이 먼저 바닥에 떨어짐
+                break
+            if math.hypot(ball_x - jump_head_x, ball_y - jump_head_y) < hit_distance:
+                if ball_x - jump_head_x < HEADER_BACK_MARGIN:
+                    return py_trees.common.Status.SUCCESS
+                break
+            t += HEADER_STEP_TIME
         return py_trees.common.Status.FAILURE
 
 
