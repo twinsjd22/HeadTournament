@@ -57,9 +57,12 @@ TRICK_BLOCK_MIN, TRICK_BLOCK_MAX = 60, 300
 HEAD_CENTER_Y = 199
 HEAD_HIT_DISTANCE = 62
 # 철벽 방어 (골키퍼형): 공이 이 속도보다 빠르게 자기 골대 쪽으로 날아오며, 이 거리 안에 이 높이보다 낮게 오면 사용
-GUARD_BALL_SPEED_PPS = 3.0 * (150.0 / 1.75)
+# (속도는 가장 약한 킥 약 6m/s보다 낮게, 굴러오다 보호막 앞에서 느려지는 공에는 쓰지 않을 만큼)
+GUARD_BALL_SPEED_PPS = 4.0 * (150.0 / 1.75)
 GUARD_DISTANCE = 140
 GUARD_MAX_HEIGHT = 300
+# 보호막 반지름 (AI가 본 공은 반응 지연만큼 전의 공이라, 실제 공이 이미 보호막을 지나갔으면 쓰지 않음)
+GUARD_RADIUS = 80
 # 오버헤드킥 (공중형): 공이 머리 위 뒤쪽(자기 골대 쪽)에서 이 높이 사이로 떨어지면 점프하고,
 # 점프 중 공이 차는 발에서 이 거리 안에 들어오면 사용
 OVERHEAD_JUMP_DISTANCE = 90
@@ -330,6 +333,9 @@ class IsPlayerBlocking(py_trees.behaviour.Behaviour):
 class SkillCondition(py_trees.behaviour.Behaviour):
     # 필살기 Condition 들의 부모: 블랙보드의 감지한 공을 읽고, 플레이어 골대 쪽(왼쪽)을 볼 때만 검사함
     # (자식 클래스는 check(ball, dx) 만 만들면 됨, dx: AI에서 공까지의 가로 거리)
+    # 바라보는 방향과 상관없는 필살기(몸 둘레 보호막 등)는 자식 클래스에서 need_face_left = False
+
+    need_face_left = True
 
     def __init__(self, name, ai):
         super().__init__(name)
@@ -340,16 +346,23 @@ class SkillCondition(py_trees.behaviour.Behaviour):
     def update(self):
         ball = self.blackboard.ball
         character = self.ai.character
-        if character.face_dir == -1 and self.check(ball, ball.x - character.x):
+        if (character.face_dir == -1 or not self.need_face_left) and self.check(ball, ball.x - character.x):
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.FAILURE
 
 
 class IsShotComing(SkillCondition):
     # Condition "Is Shot Coming" (골키퍼형 철벽 방어): 슛이 자기 골대 쪽으로 빠르게 날아와 가까이 왔는가?
+    # 보호막은 몸 둘레라 골대 쪽으로 뛰어 돌아가는 중(오른쪽을 볼 때)에도 씀
+    # 본 공에 반응 지연 동안 날아간 거리를 더해 지금 실제 공 위치를 어림하고, 이미 보호막을 지나갔으면 쓰지 않음
+
+    need_face_left = False
 
     def check(self, ball, dx):
-        return ball.vx > GUARD_BALL_SPEED_PPS and -GUARD_DISTANCE < dx < 0 and ball.y < GUARD_MAX_HEIGHT
+        if not (ball.vx > GUARD_BALL_SPEED_PPS and -GUARD_DISTANCE < dx < 0 and ball.y < GUARD_MAX_HEIGHT):
+            return False
+        now_dx = dx + ball.vx * self.ai.reaction_delay
+        return now_dx < GUARD_RADIUS
 
 
 class IsHighBallNear(SkillCondition):
