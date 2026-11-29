@@ -62,9 +62,6 @@ TACKLE_MAX_REACH = 240
 # 트릭스터 (개인기형): 공이 발 앞에 있고 플레이어가 이 거리 안에서 앞을 막고 있을 때 (트릭은 1초 동안 약 300px 돌진)
 TRICK_BALL_MIN, TRICK_BALL_MAX = 20, 120
 TRICK_BLOCK_MIN, TRICK_BLOCK_MAX = 60, 300
-# 점프로 슛 막기: 서 있을 때 머리 중심 높이, 머리와 공이 닿는 거리 (머리 반지름 30 + 공 반지름 32)
-HEAD_CENTER_Y = 199
-HEAD_HIT_DISTANCE = 62
 # 철벽 방어 (골키퍼형): 공이 이 속도보다 빠르게 자기 골대 쪽으로 날아오며, 이 거리 안에 이 높이보다 낮게 오면 사용
 # (속도는 가장 약한 킥 약 6m/s보다 낮게, 굴러오다 보호막 앞에서 느려지는 공에는 쓰지 않을 만큼)
 GUARD_BALL_SPEED_PPS = 4.0 * (150.0 / 1.75)
@@ -277,35 +274,6 @@ class SetHoldLocation(py_trees.behaviour.Behaviour):
         ball = self.blackboard.ball
         self.blackboard.target = min(ball.x + (GOAL_LINE_X - ball.x) * HOLD_RATE, DEFEND_MAX_X)
         return py_trees.common.Status.SUCCESS
-
-
-class IsShotOverHead(py_trees.behaviour.Behaviour):
-    # Condition "Is Shot Over Head": 자기 골대 쪽으로 날아오는 슛이, 서 있으면 머리 위로 넘어가지만
-    # 지금 점프하면 머리에 맞는가? (공이 AI 자리에 올 때의 높이와 그때 점프한 머리 높이를 미리 계산)
-
-    def __init__(self, name, ai):
-        super().__init__(name)
-        self.ai = ai
-        self.blackboard = self.attach_blackboard_client(name=name)
-        self.blackboard.register_key(key='ball', access=py_trees.common.Access.READ)
-
-    def update(self):
-        ball = self.blackboard.ball
-        character = self.ai.character
-        dx = character.x - ball.x
-        if ball.vx <= DANGER_BALL_SPEED_PPS or dx <= 0:
-            return py_trees.common.Status.FAILURE
-        # 공이 AI 자리에 오는 시간과 그때의 공 높이
-        time = dx / ball.vx
-        ball_y = ball.y + ball.vy * time - 0.5 * GRAVITY_PPS2 * time * time
-        # 서 있어도 머리에 맞으면 점프할 필요 없음
-        if abs(ball_y - HEAD_CENTER_Y) < HEAD_HIT_DISTANCE:
-            return py_trees.common.Status.FAILURE
-        # 지금 점프하면 그때 머리가 있을 높이 (아직 땅에 있을 때만 계산)
-        head_y = HEAD_CENTER_Y + JUMP_SPEED_PPS * time - 0.5 * CHARACTER_GRAVITY_PPS2 * time * time
-        if head_y > HEAD_CENTER_Y and abs(ball_y - head_y) < HEAD_HIT_DISTANCE:
-            return py_trees.common.Status.SUCCESS
-        return py_trees.common.Status.FAILURE
 
 
 class IsGaugeFull(py_trees.behaviour.Behaviour):
@@ -591,11 +559,7 @@ class OpponentAI:
                 IsPlayerBlocking('Is Player Blocking', self),
                 UseSkill('Use Trick', self),
             ]))
-        # 수비: 머리 위로 넘어가는 슛을 점프해서 머리로 막음
-        block = py_trees.composites.Sequence('Block Shot', memory=False, children=[
-            IsShotOverHead('Is Shot Over Head', self),
-            Jump('Jump To Block', self),
-        ])
+        # 헤딩: 떨어지는 공도, 머리 위로 넘어가는 슛도 지금 뛰면 머리에 닿으면 점프 (슛 막기도 이 가지가 맡음)
         header = py_trees.composites.Sequence('Header', memory=False, children=[
             IsHeaderReachable('Is Header Reachable', self),
             Jump('Jump To Head', self),
@@ -622,7 +586,7 @@ class OpponentAI:
         ])
         # 킥과 헤딩은 공을 걷어 내는 수비도 되므로 가장 먼저, 넘어가기는 골대 쪽으로 달려갈 때 필요해서 수비보다 먼저
         think_and_act = py_trees.composites.Selector('Think and Act', memory=False,
-                                                     children=branches + [kick, block, header, jump_over, defend, hold, position])
+                                                     children=branches + [kick, header, jump_over, defend, hold, position])
         root = py_trees.composites.Sequence('Opponent AI', memory=False, children=[
             SenseBall('Sense Ball', self),
             think_and_act,
@@ -656,7 +620,7 @@ class OpponentAI:
             if self.character.dir != 0:
                 self.move(0)
             return
-        # 행동 트리를 한 번 실행 (감지 → 필살기, 킥, 슛 막기, 헤딩, 넘어가기, 수비, 골대 지키기, 위치 잡기 중 하나)
+        # 행동 트리를 한 번 실행 (감지 → 필살기, 킥, 헤딩, 넘어가기, 수비, 골대 지키기, 위치 잡기 중 하나)
         self.bt.tick()
         # 확인용: F1 표시를 켰을 때만 트리 상태가 바뀌면 콘솔에 출력 (✓ SUCCESS, ✕ FAILURE, * RUNNING)
         if debug_view.show_bounding:
