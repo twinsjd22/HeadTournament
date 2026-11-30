@@ -604,6 +604,7 @@ class OpponentAI:
         # 수비: 골대가 위험하면 공과 골대 사이로 돌아가 섬 (보통 위치 잡기보다 먼저)
         defend = py_trees.composites.Sequence('Defend', memory=False, children=[
             IsGoalInDanger('Is Goal In Danger', self),
+            IsChanceTaken('Is Defend Chance Taken', self),
             SetDefendLocation('Set Defend Location', self),
             MoveTo('Move To Defend', self),
         ])
