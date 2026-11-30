@@ -1,4 +1,5 @@
 import math
+import random
 from collections import deque
 from types import SimpleNamespace
 
@@ -81,6 +82,10 @@ OVERHEAD_STAND_OFFSET = 40
 GIANT_DISTANCE = 220
 GIANT_MIN_HEIGHT = 230
 GIANT_MAX_HEIGHT = 520
+
+# 실수 확률: 이 시간보다 오래 실행되지 않았다가 다시 실행되면 새 기회, 같은 기회라도 이 시간이 지나면 다시 굴림
+CHANCE_NEW_GAP = 0.3
+CHANCE_KEEP_TIME = 0.5
 
 # 서 있는 선수의 머리 높이 (높은 공이 이 높이까지 떨어질 자리를 예측함)
 HEAD_HEIGHT = 230
@@ -482,6 +487,31 @@ class Jump(py_trees.behaviour.Behaviour):
     def update(self):
         self.ai.character.jump()
         return py_trees.common.Status.SUCCESS
+
+
+class IsChanceTaken(py_trees.behaviour.Behaviour):
+    # Condition "Is Chance Taken": 이번 기회를 잡는가? (라운드별 실수 확률로 가끔 놓침)
+    # 앞의 조건이 성공했을 때만 실행되므로, 한동안 실행되지 않다가 다시 실행되면 새 기회로 보고 한 번만 굴림
+    # (매 프레임 굴리면 결국 한 번은 성공해 실수가 없어지므로, 같은 기회 동안은 결과를 유지함)
+    # 오래 이어지는 판단(골대 지키기, 수비)은 일정 시간마다 다시 굴려서, 실수해도 잠깐 늦을 뿐 영영 안 하지는 않음
+
+    def __init__(self, name, ai):
+        super().__init__(name)
+        self.ai = ai
+        # 마지막으로 실행된 시각, 지금 기회를 굴린 시각, 그 결과
+        self.last_time = -1.0
+        self.roll_time = -1.0
+        self.taken = True
+
+    def update(self):
+        now = self.ai.elapsed
+        if now - self.last_time > CHANCE_NEW_GAP or now - self.roll_time > CHANCE_KEEP_TIME:
+            self.taken = random.random() >= self.ai.miss_chance
+            self.roll_time = now
+        self.last_time = now
+        if self.taken:
+            return py_trees.common.Status.SUCCESS
+        return py_trees.common.Status.FAILURE
 
 
 class OpponentAI:
