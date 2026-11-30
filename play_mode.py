@@ -40,6 +40,8 @@ MIN_PLAYER_DISTANCE = 140
 PLAYER_OVERLAP_HEIGHT = 90
 # 파워슛 헤딩 이펙트 크기 (보통 128px)
 POWER_EFFECT_SIZE = 256
+# 필살 슛이 상대 선수에게 맞아도 공이 이만큼의 빠르기를 지키고 그대로 날아감 (맞은 선수는 넘어짐)
+SKILL_BALL_KEEP_RATE = 0.85
 # 밀어내는 최대 속도 (한 번에 확 밀려 순간이동처럼 보이지 않게 함)
 PLAYER_PUSH_SPEED_PPS = 400
 # 트릭스터가 공을 몰고 갈 때 선수 중심에서 공 중심까지의 가로 거리 (몸 반폭 18 + 공 반지름 32 + 여유)
@@ -316,6 +318,16 @@ def update():
             if character.dribble:
                 trick_vx = character.face_dir * character.run_speed_pps * TRICK_SPEED_RATE
                 ball.dribbled(character.x + character.face_dir * DRIBBLE_DISTANCE, trick_vx)
+                continue
+
+        # 필살 슛(잔상이 남는 공)이 날아오는 쪽 선수의 머리나 몸에 맞으면, 막히지 않고 그대로 뚫고 가고 맞은 선수는 넘어짐
+        # (공이 날아가는 방향 앞에 있는 선수만, 찬 선수 자신은 아님 / 철벽 방어, 트릭스터, 하드태클 중이면 위에서 이미 처리)
+        if ball.trail_time > 0 and (character.x - ball.x) * ball.vx > 0 and character.state in ('IDLE', 'RUN', 'KICK', 'POWER', 'SKILL_KICK', 'JUMP'):
+            if collide_circle(character.get_head(), ball.get_circle()) or collide_circle_box(ball.get_circle(), character.get_bb()):
+                character.knock_down()
+                ball.vx *= SKILL_BALL_KEEP_RATE
+                game_world.add_object(HitEffect(ball.x, ball.y, POWER_EFFECT_SIZE), 1)
+                sound.play('kick')
                 continue
 
         # 오버헤드킥 중에는 몸이 뒤집혀 머리 대신 위로 올라간 발로 공을 참 (뛰어오를 때 한 번만)
