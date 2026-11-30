@@ -611,6 +611,7 @@ class OpponentAI:
         # 골대 지키며 기다리기: 플레이어가 먼저 공을 잡을 상황이면 쫓지 않고 공과 골대 사이에 섬 (공을 쫓는 위치 잡기보다 먼저)
         hold = py_trees.composites.Sequence('Hold Goal', memory=False, children=[
             IsPlayerCloserToBall('Is Player Closer To Ball', self),
+            IsChanceTaken('Is Hold Chance Taken', self),
             SetHoldLocation('Set Hold Location', self),
             MoveTo('Move To Hold', self),
         ])
