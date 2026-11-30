@@ -488,11 +488,13 @@ class OpponentAI:
     # 상대 선수를 움직이는 행동 트리 AI (py_trees)
     # 매 프레임 트리를 tick 해서 감지 → 할 일 하나를 고르고, 키보드 대신 상태 머신 이벤트(move_start, jump, kick 등)를 넣어 줌
 
-    def __init__(self, character, reaction_delay=0.0):
+    def __init__(self, character, reaction_delay=0.0, miss_chance=0.0):
         # character: AI가 조종할 선수
         # reaction_delay: 이 시간(초)만큼 전의 공을 보고 판단함 (클수록 늦게 반응하는 약한 AI)
+        # miss_chance: 헤딩, 수비 같은 판단 기회를 놓칠 확률 (0이면 실수 없음)
         self.character = character
         self.reaction_delay = reaction_delay
+        self.miss_chance = miss_chance
         # 지난 공 모습 기록 (시각, 위치와 속도), 지난 시간
         self.ball_history = deque()
         self.elapsed = 0.0
