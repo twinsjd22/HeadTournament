@@ -162,8 +162,8 @@ def init():
     game_world.add_object(opponent, 1)
 
     # 상대 선수는 AI가 조종 (그림이 없으므로 레이어는 상관없음)
-    # 라운드가 낮을수록 AI가 공의 움직임에 늦게 반응함
-    opponent_ai = OpponentAI(opponent, tournament.ai_reaction_delay())
+    # 라운드가 낮을수록 AI가 공의 움직임에 늦게 반응하고, 헤딩, 수비 같은 판단 기회를 자주 놓침
+    opponent_ai = OpponentAI(opponent, tournament.ai_reaction_delay(), tournament.ai_miss_chance())
     game_world.add_object(opponent_ai, 1)
 
     ball = Ball()
