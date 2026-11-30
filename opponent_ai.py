@@ -594,6 +594,7 @@ class OpponentAI:
         # 헤딩: 떨어지는 공도, 머리 위로 넘어가는 슛도 지금 뛰면 머리에 닿으면 점프 (슛 막기도 이 가지가 맡음)
         header = py_trees.composites.Sequence('Header', memory=False, children=[
             IsHeaderReachable('Is Header Reachable', self),
+            IsChanceTaken('Is Header Chance Taken', self),
             Jump('Jump To Head', self),
         ])
         jump_over = py_trees.composites.Sequence('Jump Over', memory=False, children=[
