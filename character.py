@@ -181,6 +181,8 @@ class Character:
                 {'trigger': 'grow', 'source': ['IDLE', 'RUN'], 'dest': 'GROW'},
                 {'trigger': 'grow_end', 'source': 'GROW', 'dest': 'IDLE'},
                 {'trigger': 'fall', 'source': ['IDLE', 'RUN', 'KICK', 'POWER', 'SKILL_KICK'], 'dest': 'FALL'},
+                # 필살 슛에 맞으면 점프 중이어도 넘어짐 (하드태클은 점프로 피할 수 있게 fall 과 따로 둠)
+                {'trigger': 'knock_down', 'source': ['IDLE', 'RUN', 'KICK', 'POWER', 'SKILL_KICK', 'JUMP'], 'dest': 'FALL'},
                 {'trigger': 'get_up', 'source': 'FALL', 'dest': 'IDLE'},
                 {'trigger': 'kick_end', 'source': ['KICK', 'POWER', 'SKILL_KICK'], 'dest': 'IDLE'},
             ],
