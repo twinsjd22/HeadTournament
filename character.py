@@ -245,6 +245,9 @@ class Character:
     def on_enter_FALL(self):
         self.frame = 0
         self.fall_time = FALL_TIME
+        # 땅에서 넘어지면 세로 속도 없음 (점프 중에 맞았으면 그 속도로 떨어지기 시작)
+        if self.y <= 160:
+            self.vy = 0
 
     def on_enter_POWER(self):
         self.frame = 0
@@ -354,6 +357,12 @@ class Character:
         elif self.state == 'FALL':
             # 쓰러지는 4칸을 보여 준 뒤 마지막 칸(누운 모습)에서 멈춰 있음
             self.frame = min(self.frame + FALL_FRAMES_PER_SECOND * game_framework.frame_time, 3)
+            # 공중에서 맞아 넘어졌으면 땅까지 떨어짐
+            if self.y > 160:
+                self.y += self.vy * game_framework.frame_time
+                self.vy -= GRAVITY_PPS2 * game_framework.frame_time
+                if self.y <= 160:
+                    self.y, self.vy = 160, 0
             self.fall_time -= game_framework.frame_time
             if self.fall_time <= 0:
                 self.get_up()
